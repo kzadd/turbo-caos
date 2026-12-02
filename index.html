@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo Caos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,400;0,600;1,700;1,800&family=Saira+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <button id="mute" class="btn ghost sm mute" aria-label="Activar o silenciar el sonido">Sonido (M)</button>
+  <div id="notice" class="notice" role="status"></div>
+
+  <!-- Carga -->
+  <section id="loading" class="screen active">
+    <h1 class="logo big">TURBO <span>CAOS</span></h1>
+    <p id="loading-text">Cargando garaje…</p>
+    <div class="bar"><div id="loading-bar"></div></div>
+  </section>
+
+  <!-- Intro animada -->
+  <section id="intro" class="screen">
+    <div class="intro-shade" aria-hidden="true"></div>
+    <div class="intro-logo"><div class="shard"></div><div class="shard-in"></div><h1 class="logo huge">TURBO <span>CAOS</span></h1></div>
+    <p class="intro-sub">CARRERAS · NITRO · BATALLA</p>
+    <p class="intro-press">PULSA CUALQUIER TECLA</p>
+  </section>
+
+  <!-- Iconos (un solo trazo) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M1.5 9a15 15 0 0 1 21 0"/><path d="M12 19.5h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M3 15v-3l2.5-5h13l2.5 5v3"/><path d="M3 15h18v3H3z"/><path d="M6.5 18v2M17.5 18v2"/><path d="M7 12h10"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6z"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-uturn" viewBox="0 0 24 24"><path d="M9 14l-4-4 4-4"/><path d="M5 10h9a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M19 7v5h-5"/><path d="M19 12a7 7 0 1 1-2-5"/></symbol>
+  </svg>
+
+  <!-- Menú: crear o unirse -->
+  <section id="menu" class="screen">
+    <header class="top"><span class="logo small">TURBO <span>CAOS</span></span><span id="net-state" class="status"><i></i><b>Red local</b></span></header>
+    <div class="menu-wrap">
+      <div class="name-field">
+        <label for="nick">Tu nombre de piloto</label>
+        <input id="nick" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Escribe tu nombre">
+      </div>
+      <div class="menu-grid">
+        <section class="panel create">
+          <svg class="ico xl orange" aria-hidden="true"><use href="#i-flag"/></svg>
+          <h2>Crear partida</h2>
+          <p>Arma tu propia carrera: dentro de la sala eliges bots, vueltas, circuito y cuántos pilotos entran.</p>
+          <ol class="steps"><li><b>1</b>Crea la sala y elige tu auto</li><li><b>2</b>Tus amigos la verán en «Unirse»</li><li><b>3</b>Cuando todos estén listos, pulsa Comenzar</li></ol>
+          <button id="create" class="btn primary lg"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Crear sala</span></button>
+        </section>
+        <section class="panel join">
+          <div class="row-between">
+            <span class="row"><svg class="ico xl blue" aria-hidden="true"><use href="#i-wifi"/></svg><h2>Unirse</h2></span>
+            <span id="rooms-count" class="count">0 salas</span>
+          </div>
+          <div id="rooms" class="rooms"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sala -->
+  <section id="room" class="screen">
+    <header class="top">
+      <h1 id="room-title" class="title">Sala</h1>
+      <div class="chips"><span id="room-count" class="chip"></span><span id="room-ready" class="chip blue"></span></div>
+    </header>
+    <div id="players" class="players"></div>
+    <aside class="room-side">
+      <section class="side-card settings">
+        <div class="row-between"><h2>Carrera</h2><span id="host-label" class="hint"></span></div>
+        <div class="set-row"><span>Bots</span><span class="stepper host-only"><button class="icon-btn" data-set="bots" data-d="-1" aria-label="Quitar bot"><svg class="ico"><use href="#i-minus"/></svg></button><b id="set-bots">0</b><button class="icon-btn" data-set="bots" data-d="1" aria-label="Añadir bot"><svg class="ico"><use href="#i-plus"/></svg></button></span></div>
+        <div class="set-row"><span>Vueltas</span><span class="stepper host-only"><button class="icon-btn" data-set="laps" data-d="-1" aria-label="Menos vueltas"><svg class="ico"><use href="#i-minus"/></svg></button><b id="set-laps">3</b><button class="icon-btn" data-set="laps" data-d="1" aria-label="Más vueltas"><svg class="ico"><use href="#i-plus"/></svg></button></span></div>
+        <div class="set-row"><span>Pilotos máx.</span><span class="stepper host-only"><button class="icon-btn" data-set="max" data-d="-1" aria-label="Menos pilotos"><svg class="ico"><use href="#i-minus"/></svg></button><b id="set-max">20</b><button class="icon-btn" data-set="max" data-d="1" aria-label="Más pilotos"><svg class="ico"><use href="#i-plus"/></svg></button></span></div>
+        <div class="set-row"><span>Armas</span><button id="set-weapons" class="switch host-only" role="switch" aria-checked="true" aria-label="Armas"><i></i></button></div>
+        <button id="open-maps" class="map-pick"><img src="img/costa.jpg" alt=""><span><b>Costa Dorada</b><small id="map-pick-sub">Ver circuito</small></span><svg class="ico"><use href="#i-right"/></svg></button>
+      </section>
+      <p id="room-note" class="note"></p>
+      <button id="start" class="btn primary lg"><svg class="ico fill" aria-hidden="true"><use href="#i-play"/></svg><span>Comenzar</span></button>
+      <div class="two">
+        <button id="change-car" class="btn secondary"><svg class="ico" aria-hidden="true"><use href="#i-car"/></svg><span>Mi auto</span></button>
+        <button id="leave" class="btn ghost"><svg class="ico" aria-hidden="true"><use href="#i-exit"/></svg><span>Salir</span></button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Mapa -->
+  <section id="maps" class="screen">
+    <header class="top">
+      <div class="row"><button id="maps-back" class="icon-btn lg" aria-label="Volver a la sala"><svg class="ico"><use href="#i-left"/></svg></button><h1 class="title">Elige el circuito</h1></div>
+      <span id="maps-hint" class="hint"></span>
+    </header>
+    <div class="maps-grid">
+      <button class="map-card selected" id="map-costa" aria-pressed="true">
+        <img src="img/costa.jpg" alt="Vista de Costa Dorada">
+        <span class="sel"><svg class="ico"><use href="#i-check"/></svg>Seleccionado</span>
+        <span class="map-name"><b>Costa Dorada</b><small>Atardecer · costa y bosque</small></span>
+      </button>
+      <div class="map-card locked" style="--tint:#6b4128"><span class="sel off"><svg class="ico"><use href="#i-lock"/></svg>Próximamente</span><span class="map-name"><b>Dunas de Fuego</b><small>Desierto · saltos largos</small></span></div>
+      <div class="map-card locked" style="--tint:#2b4466"><span class="sel off"><svg class="ico"><use href="#i-lock"/></svg>Próximamente</span><span class="map-name"><b>Pico Helado</b><small>Nieve · poco agarre</small></span></div>
+    </div>
+    <div class="maps-detail">
+      <canvas id="map-preview" width="132" height="132" aria-label="Trazado del circuito"></canvas>
+      <div class="col"><b class="detail-name">Costa Dorada</b><div id="map-chips" class="chips"></div></div>
+      <button id="maps-ok" class="btn primary lg"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Usar este circuito</span></button>
+    </div>
+  </section>
+
+  <!-- Garaje -->
+  <section id="garage" class="screen">
+    <header class="top-left"><span class="logo small">TURBO <span>CAOS</span></span><span class="hint">Elige auto y personalízalo · A / D para cambiar</span></header>
+    <aside class="garage-panel">
+      <span id="car-tag" class="badge">PUNTA</span>
+      <h2 id="car-name" class="title xl">—</h2>
+      <p id="car-desc"></p>
+      <div id="stats" class="stats"></div>
+      <div id="look-tabs" class="look-tabs" role="tablist" aria-label="Personalizar">
+        <button role="tab" data-tab="paint">Pintura</button><button role="tab" data-tab="rims">Llantas</button><button role="tab" data-tab="lights">Luces</button><button role="tab" data-tab="vinyl">Vinilos</button>
+      </div>
+      <div id="look-body" class="look-body" role="tabpanel"></div>
+      <div class="garage-bottom">
+        <div class="car-nav"><button id="prev" class="icon-btn lg" aria-label="Auto anterior"><svg class="ico"><use href="#i-left"/></svg></button><b id="car-index">1 / 8</b><button id="next" class="icon-btn lg" aria-label="Auto siguiente"><svg class="ico"><use href="#i-right"/></svg></button></div>
+        <button id="choose" class="btn primary lg"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>¡Listo!</span></button>
+      </div>
+    </aside>
+    <nav id="car-pills" class="car-pills" aria-label="Autos"></nav>
+  </section>
+
+  <!-- Carrera -->
+  <section id="hud" class="screen">
+    <div id="tags" class="tags"></div>
+    <section class="board" aria-label="Posiciones"><div class="board-head caps"><span>POSICIONES</span><span id="board-count"></span></div><div id="board-rows"></div></section>
+    <div class="hud-top">
+      <div class="pill"><small>VUELTA</small><b id="hud-lap">1<span>/3</span></b></div>
+      <div class="pill"><small>TIEMPO</small><b id="hud-time">0:00.0</b></div>
+    </div>
+    <div id="feed" class="feed" aria-live="polite"></div>
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div class="hud-right">
+      <div id="weapon" class="weapon" aria-label="Arma"><div class="hex"></div><div class="hex-in"><img id="weapon-img" src="img/caja.png" alt=""></div><kbd>E</kbd></div>
+      <div class="speedo">
+        <div class="speed"><b id="hud-speed">0</b><small>KM/H</small></div>
+        <div class="nitro-head caps"><span id="hud-tier">NITRO</span><span id="hud-pct">0%</span></div>
+        <div id="nitro-segs" class="segs"></div>
+        <div id="hud-timing" class="timing"><span class="zone"></span><span id="hud-cursor" class="cursor"></span></div>
+      </div>
+    </div>
+    <div id="msg-big" class="msg-big"><div class="shard"></div><b></b></div>
+    <div id="msg-mid" class="msg-mid"><b></b><span></span></div>
+    <div id="toasts" class="toasts"></div>
+    <div id="hud-warn" class="warn caps">MISIL DETRÁS</div>
+    <div id="hud-wrong" class="wrong" role="alert"><svg class="ico" aria-hidden="true"><use href="#i-uturn"/></svg>Sentido contrario</div>
+    <div id="hud-drift" class="drift caps">DERRAPE · +NITRO</div>
+  </section>
+
+  <!-- Resultados -->
+  <section id="results" class="screen">
+    <section class="podium-side">
+      <h1 id="res-title" class="title xxl"></h1>
+      <span id="res-sub" class="hint"></span>
+      <div id="podium" class="podium"></div>
+      <div id="res-stats" class="res-stats"></div>
+    </section>
+    <section class="table-side">
+      <div class="res-head caps muted"><span>#</span><span>PILOTO</span><span>AUTO</span><span>TIEMPO</span><span>VUELTA</span><span>KO</span></div>
+      <div id="res-rows" class="res-rows"></div>
+      <div class="two"><button id="again" class="btn primary lg"><svg class="ico" aria-hidden="true"><use href="#i-redo"/></svg><span>Revancha</span></button><button id="to-room" class="btn secondary lg"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg><span>Volver a la sala</span></button></div>
+    </section>
+  </section>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
